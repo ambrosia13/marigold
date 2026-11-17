@@ -3191,7 +3191,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "vulkano"
 version = "0.35.0"
-source = "git+https://github.com/vulkano-rs/vulkano?rev=70e3169#70e31698dd820f15a709ac1f2d1f31929f672065"
+source = "git+https://github.com/vulkano-rs/vulkano?rev=59d6fd7#59d6fd7b6a93355e4c5f057a0764a3d8f6608a20"
 dependencies = [
  "ash",
  "bytemuck",
@@ -3213,7 +3213,7 @@ dependencies = [
 [[package]]
 name = "vulkano-macros"
 version = "0.35.0"
-source = "git+https://github.com/vulkano-rs/vulkano?rev=70e3169#70e31698dd820f15a709ac1f2d1f31929f672065"
+source = "git+https://github.com/vulkano-rs/vulkano?rev=59d6fd7#59d6fd7b6a93355e4c5f057a0764a3d8f6608a20"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

@@ -68,7 +68,10 @@ impl GpuHandle {
 
         let validation_layer_available = library
             .layer_properties()
-            .map(|mut it| it.any(|l| l.name() == "VK_LAYER_KHRONOS_validation"))
+            .map(|mut it| {
+                it.into_iter()
+                    .any(|l| l.name() == "VK_LAYER_KHRONOS_validation")
+            })
             .unwrap_or(false);
 
         if validation_layer_available {
@@ -117,7 +120,7 @@ impl GpuHandle {
             // khr_ray_tracing_maintenance1: true,
             khr_ray_tracing_position_fetch: true,
 
-            ext_mutable_descriptor_type: true,
+            // ext_mutable_descriptor_type: true,
             ..DeviceExtensions::empty()
         };
 
@@ -144,6 +147,7 @@ impl GpuHandle {
 
         let (physical_device, queue_family_index) = instance
             .enumerate_physical_devices()?
+            .into_iter()
             .filter(|pd| {
                 let supported = pd.supported_extensions().contains(&device_extensions);
 
@@ -203,7 +207,10 @@ impl GpuHandle {
             },
         )?;
 
-        let queue = queues.next().ok_or(anyhow!("no suitable queues found"))?;
+        let queue = queues
+            .into_iter()
+            .next()
+            .ok_or(anyhow!("no suitable queues found"))?;
 
         log::info!("Created device and queues");
 
@@ -625,7 +632,7 @@ impl SurfaceState {
                     q.present(&present_info)
                 })
                 // we can unwrap here because we know we're presenting to only one swapchain
-                .and_then(|mut suboptimal| suboptimal.next().unwrap())
+                .and_then(|mut suboptimal| suboptimal.into_iter().next().unwrap())
                 .inspect(|_| {
                     // advance the frame in flight if those were successful
                     self.frame_in_flight_index = (frame.flight_index + 1) % FRAMES_IN_FLIGHT
