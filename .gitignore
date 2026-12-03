@@ -6,3 +6,6 @@ out
 
 # avoid committing model files
 marigold/assets/models
+
+# avoid committing shader compile errors
+marigold/shader_compile_errors
