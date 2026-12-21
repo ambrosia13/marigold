@@ -5,11 +5,29 @@ use bevy_ecs::{
 };
 use derived_deref::{Deref, DerefMut};
 
-pub fn init_message_type<T: Message>(world: &mut World) {
+use crate::window::schedules::Schedules;
+
+pub fn schedule_systems(schedules: &mut Schedules) {
+    schedules.message_init.add_systems((
+        init_message_type::<MouseMotionMessage>,
+        init_message_type::<KeyInputMessage>,
+        init_message_type::<MouseInputMessage>,
+        init_message_type::<ExitMessage>,
+    ));
+
+    schedules.message_update.add_systems((
+        update_message_type::<MouseMotionMessage>,
+        update_message_type::<KeyInputMessage>,
+        update_message_type::<MouseInputMessage>,
+        update_message_type::<ExitMessage>,
+    ));
+}
+
+fn init_message_type<T: Message>(world: &mut World) {
     world.insert_resource(Messages::<T>::default());
 }
 
-pub fn update_message_type<T: Message>(mut messages: ResMut<Messages<T>>) {
+fn update_message_type<T: Message>(mut messages: ResMut<Messages<T>>) {
     messages.update();
 }
 
@@ -27,6 +45,3 @@ pub struct MouseInputMessage {
 
 #[derive(Message)]
 pub struct ExitMessage;
-
-#[derive(Message)]
-pub struct AtmosphereRebakeMessage;

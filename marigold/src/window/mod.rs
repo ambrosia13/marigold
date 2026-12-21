@@ -139,7 +139,7 @@ impl ApplicationHandler for App {
             }
         }
 
-        schedules.on_window_event.run(world);
+        schedules.window_event.run(world);
 
         match event {
             // input events
@@ -202,7 +202,7 @@ impl ApplicationHandler for App {
                 let mut surface_state = world.resource_mut::<SurfaceState>();
                 surface_state.resize(size);
 
-                schedules.on_resize.run(world);
+                schedules.resize.run(world);
             }
             WindowEvent::RedrawRequested => {
                 // update time & fps counters before doing any work for the frame
@@ -224,7 +224,7 @@ impl ApplicationHandler for App {
                 window.request_redraw();
 
                 // run the pre-render systems
-                schedules.on_redraw_pre_frame.run(world);
+                schedules.update_pre_frame.run(world);
 
                 // initialize frame
                 let mut surface_state = world.resource_mut::<SurfaceState>();
@@ -247,11 +247,11 @@ impl ApplicationHandler for App {
                 world.insert_non_send(frame);
 
                 // render the frame
-                schedules.on_redraw_render.run(world);
+                schedules.update_render.run(world);
 
                 // run the menu systems, if menu is supposed to be shown
                 if *menu_state == MenuState::Shown {
-                    schedules.on_redraw_menu_update.run(world);
+                    // schedules.on_redraw_menu_update.run(world);
                 }
 
                 // now that the frame has been rendered, take frame data back so we can draw egui on top
@@ -263,9 +263,9 @@ impl ApplicationHandler for App {
                     .expect("failed to submit frame");
 
                 // run the post-render systems
-                schedules.on_redraw_post_frame.run(world);
+                schedules.update_post_frame.run(world);
 
-                schedules.on_redraw_message_update.run(world);
+                schedules.message_update.run(world);
             }
             _ => {}
         }

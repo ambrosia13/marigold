@@ -47,10 +47,8 @@ pub(super) enum AppState {
 
 impl AppState {
     pub fn initialize(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<()> {
-        assert!(matches!(self, AppState::PreInit { .. }));
-
         let AppState::PreInit { gpu_pre_init } = self else {
-            unreachable!()
+            panic!("called AppState::initialize with already initialized app state");
         };
 
         let window_attributes = WindowAttributes::default()
@@ -70,10 +68,9 @@ impl AppState {
         world.insert_resource(surface_state);
 
         // run startup systems
-        schedules.on_init_message_setup.run(&mut world);
-        schedules.on_init_app_setup.run(&mut world);
-        schedules.on_init_render_setup.run(&mut world);
-        schedules.on_init_menu_setup.run(&mut world);
+        schedules.message_init.run(&mut world);
+        schedules.init_pre_gpu.run(&mut world);
+        schedules.init_post_gpu.run(&mut world);
 
         let new_state = AppState::Window {
             window,

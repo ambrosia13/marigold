@@ -1,12 +1,20 @@
 # marigold
 
-marigold aims to be a general-purpose scene renderer and light transport simulator. It is written in Rust and uses `vulkano` for Vulkan.
+`marigold` aims to be a general-purpose scene renderer and light transport simulator. It is written in Rust and uses `vulkano` for Vulkan.
 
-The current version of marigold is very early in development. In past iterations, `wgpu` was used instead of Vulkan, and there have been two rewrites and a rename. Making a standalone renderer is a big task, so I learned many things along the way that required me to restart a few times.
+## feature highlights
+
+Here's a list of interesting features, or notable problems I had to solve in the making of `marigold`.
+
+- 
+
+## progress & earlier iterations
+
+The current version of `marigold` is very early in development. In past iterations, `wgpu` was used instead of Vulkan, and there have been two rewrites and a rename. Making a standalone renderer is a big task, so I learned many things along the way that required me to restart a few times.
 
 Most notably, I realized that `wgpu` was not suitable for this project. I already knew I was strictly supporting Vulkan, so not being able to use all of its features felt limiting. I wanted to branch out into supporting hardware accelerated ray tracing, which wgpu supports, but its implementation is not yet very mature. Part of the switch was also for learning purposes; I've been meaning to learn Vulkan for a very long time and this seemed like a very good excuse to.
 
-Regardless, until the current iteration of marigold is up to speed, you may want to check out the older versions of it, which are more fully-featured:
+Regardless, until the current iteration of `marigold` is up to speed, you may want to check out the older versions of it, which are more fully-featured:
 - [the 3rd iteration](https://github.com/ambrosia13/marigold/tree/old_wgpu) (the most recent)
   - support for a two-level acceleration structure (TLAS and BLAS) for more flexible instancing
   - a very optimized CPU-built binary BVH implementation with high configurability
@@ -32,24 +40,24 @@ The Vulkan validation layer is recommended when developing this project, as it h
 
 # Workspace structure
 
-This project is split into multiple crates in a workspace. The main workspace, `marigold`, contains the main app executable code. All assets and shaders are placed within the marigold workspace member, for simpler asset finding code.
+This project is split into multiple crates in a workspace. The main workspace, `marigold`, contains the main app executable code. All assets and shaders are placed within the `marigold` workspace member, for simpler asset finding code.
 
-Self-contained subsystems are split into their own workspace members, such as `bvh`. This is useful for certain math/logic-heavy crates which benefit from release mode optimizations; this way, the most performance-critical parts of marigold can be built in release mode without slowing down the entire build process.
+Self-contained subsystems are split into their own workspace members, such as `bvh`. This is useful for certain math/logic-heavy crates which benefit from release mode optimizations; this way, the most performance-critical parts of `marigold` can be built in release mode without slowing down the entire build process.
 
 A list of all the workspaces and their purpose:
-- marigold: main app
+- `marigold`: main app
 - shader_compilation: code for compiling all shaders, in its own crate so that it can be used in `build.rs` and during runtime
 - bvh: the bounding volume hierarchy implementation, meant to be compiled in release mode for much faster builds
-- mesh_interface: shared interface for meshes in marigold, needed to support multiple mesh-loading binary crates
+- mesh_interface: shared interface for meshes in `marigold`, needed to support multiple mesh-loading binary crates
 - gltf_loading: shared library for loading gltf scenes into meshes as defined by the mesh interface
 
 # Profiling and testing
 
 ## In marigold
 
-Profiling in marigold is still a work-in-progress. For now, detailed statistics for the CPU-side construction of bounding volume hierarchies is logged and/or written to disk.
+Profiling in `marigold` is still a work-in-progress. For now, detailed statistics for the CPU-side construction of bounding volume hierarchies is logged and/or written to disk.
 
-To use this functionality in marigold, use the environment variable `PROFILING_INFO`:
+To use this functionality in `marigold`, use the environment variable `PROFILING_INFO`:
 - If set to 0 or unset, no data will be collected.
 - If set to 1, data will be logged to stdout.
 - If set to 2, data will be logged and written to disk at the asset root directory in `bvh_debug`.

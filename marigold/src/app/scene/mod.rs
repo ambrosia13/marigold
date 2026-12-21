@@ -101,7 +101,7 @@ pub fn load_active_model(
     commands.entity(entity).insert(ModelData { meshes, scenes });
 }
 
-/// system that uploads active model data to the gpu, then discards the cpu-side copy
+/// system that uploads active model data to the gpu
 pub fn upload_active_model(
     mut surface_state: ResMut<SurfaceState>,
     mut frame: NonSendMut<FrameRecord>,

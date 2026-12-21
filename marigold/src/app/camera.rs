@@ -122,7 +122,7 @@ impl Camera {
         let near = 0.1;
         let far = 100.0;
 
-        let movement_speed = 10.0;
+        let movement_speed = 3.0;
         let sensitivity = 0.1;
 
         let (rotation, yaw, pitch) = Self::get_rotation_from_view_vector(position, target);
