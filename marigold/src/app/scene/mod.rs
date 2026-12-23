@@ -45,6 +45,7 @@ pub struct ModelData {
 pub struct UploadedModel {
     /// (vertex_buffer, index_buffer)
     pub mesh_buffers: Vec<(Arc<Buffer>, Arc<Buffer>)>,
+    /// (vertex_buffer, index_buffer)
     pub mesh_addresses: Vec<(NonZeroU64, NonZeroU64)>,
 
     pub instance_buffers: Vec<Arc<Buffer>>,
@@ -252,7 +253,7 @@ pub fn switch_active_model(
         return;
     }
 
-    log::info!("beginning switch");
+    log::info!("Switching active model due to user input");
 
     let mut all_models = query.iter().collect::<Vec<_>>();
     all_models.sort_by_key(|(_, info, _)| &info.name); // for a stable order
@@ -261,15 +262,15 @@ pub fn switch_active_model(
         let mut msg = prefix.to_owned();
         for (_, info, active) in all_models.iter() {
             if *active {
-                write!(&mut msg, "[{}] ", info.name).unwrap();
+                write!(&mut msg, "['{}'] ", info.name).unwrap();
             } else {
-                write!(&mut msg, "{} ", info.name).unwrap();
+                write!(&mut msg, "'{}' ", info.name).unwrap();
             }
         }
         log::info!("{}", msg);
     };
 
-    print_model_state("before: ", &all_models);
+    print_model_state("Before: ", &all_models);
 
     let old_active_index = all_models
         .iter()
@@ -294,10 +295,11 @@ pub fn switch_active_model(
     };
 
     // perform the switch
+    // mark it in the local array just so we can print the after state
     all_models[old_active_index].2 = false;
     all_models[new_active_index].2 = true;
 
-    print_model_state("after: ", &all_models);
+    print_model_state("After: ", &all_models);
 
     commands
         .entity(all_models[old_active_index].0)

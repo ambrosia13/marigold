@@ -152,13 +152,12 @@ pub fn draw(
 
         let (info, model_data, uploaded_model): (&ModelInfo, &ModelData, &UploadedModel) = *query;
 
-        let mut scale = 0.0;
+        let mut extent = 0.0f32;
         for mesh in model_data.meshes.iter() {
-            let extent = mesh.bounds.extent();
-            scale += 1.0 / extent.length();
+            extent = extent.max(mesh.bounds.extent().length());
         }
 
-        scale *= 10.0 / model_data.meshes.len() as f32;
+        let scale = 10.0 / extent;
 
         for instance in &model_data.scenes[info.active_scene].instances {
             let (vertex_buffer_address, index_buffer_address) =
