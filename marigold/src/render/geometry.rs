@@ -109,7 +109,8 @@ impl GeometryPass {
                     stages: ShaderStages::all_graphics(),
                     offset: 0,
                     // each pointer is 8 bytes, and we are passing three pointers (index buffer, vertex buffer, camera uniform)
-                    size: 8 * 3,
+                    // we also are passing scale as 4 bytes
+                    size: 8 * 3 + 4,
                 }],
                 ..Default::default()
             },

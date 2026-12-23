@@ -20,9 +20,12 @@ VertexOutput vertex(
     uniform uint* indices,
     uniform MeshVertex* vertices,
     uniform CameraUniform* camera,
+    uniform float modelScale,
 ) {
     uint vertexIndex = indices[drawIndex];
     MeshVertex vertex = vertices[vertexIndex];
+
+    vertex.position *= modelScale;
 
     VertexOutput output;
 

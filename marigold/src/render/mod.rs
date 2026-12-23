@@ -1,7 +1,10 @@
+use std::num::NonZero;
+
 use bevy_ecs::{
     query::With,
     system::{NonSendMut, Res, ResMut, Single},
 };
+use bytemuck::{Pod, Zeroable};
 use vulkano::{
     command_buffer::raw::{
         DependencyInfo, ImageMemoryBarrier, RenderingAttachmentInfo, RenderingInfo,
@@ -19,6 +22,7 @@ use crate::{
         scene::{ActiveModel, ModelData, ModelInfo, UploadedModel},
     },
     render::geometry::GeometryPass,
+    util,
     vk::{FrameRecord, SurfaceState},
     window::schedules::SystemResult,
 };
@@ -148,20 +152,33 @@ pub fn draw(
 
         let (info, model_data, uploaded_model): (&ModelInfo, &ModelData, &UploadedModel) = *query;
 
+        let mut scale = 0.0;
+        for mesh in model_data.meshes.iter() {
+            let extent = mesh.bounds.extent();
+            scale += 1.0 / extent.length();
+        }
+
+        scale *= 10.0 / model_data.meshes.len() as f32;
+
         for instance in &model_data.scenes[info.active_scene].instances {
             let (vertex_buffer_address, index_buffer_address) =
                 uploaded_model.mesh_addresses[instance.mesh_index];
 
+            // 3 pointers and a float
+            let mut push_constants = [0u8; 8 * 3 + 4];
+
+            push_constants[0..8 * 3].copy_from_slice(bytemuck::cast_slice(&[
+                index_buffer_address,
+                vertex_buffer_address,
+                camera.buffer_addresses[flight_index],
+            ]));
+
+            push_constants[8 * 3..].copy_from_slice(&scale.to_ne_bytes());
+
             unsafe {
-                frame.cmd_buffer.push_constants(
-                    &geometry_pass.pipeline_layout,
-                    0,
-                    bytemuck::cast_slice::<_, u8>(&[
-                        index_buffer_address,
-                        vertex_buffer_address,
-                        camera.buffer_addresses[flight_index],
-                    ]),
-                )
+                frame
+                    .cmd_buffer
+                    .push_constants(&geometry_pass.pipeline_layout, 0, &push_constants)
             };
 
             unsafe {

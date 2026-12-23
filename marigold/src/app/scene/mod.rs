@@ -1,20 +1,25 @@
+use std::fmt::Write;
 use std::{num::NonZeroU64, path::PathBuf, sync::Arc};
 
-use bevy_ecs::{
-    component::Component,
-    entity::Entity,
-    query::{Added, With},
-    system::{Commands, NonSendMut, ResMut, Single},
-};
-use gltf_loading::GltfScenes;
-use mesh_interface::{Scene, UnserializedMesh};
-use vulkano::buffer::{Buffer, BufferCreateInfo, BufferUsage};
-
+use crate::app::input::Input;
 use crate::{
     util,
     vk::{FrameRecord, SurfaceState},
     window::schedules::SystemResult,
 };
+use bevy_ecs::query::Has;
+use bevy_ecs::system::Res;
+use bevy_ecs::{
+    component::Component,
+    entity::Entity,
+    query::{Added, With, Without},
+    system::{Commands, NonSendMut, Query, ResMut, Single},
+};
+use bvh::BoundingVolume;
+use gltf_loading::GltfScenes;
+use mesh_interface::{Scene, UnserializedMesh};
+use vulkano::buffer::{Buffer, BufferCreateInfo, BufferUsage};
+use winit::keyboard::KeyCode;
 
 /// attached to the model entity that is active
 #[derive(Component)]
@@ -87,9 +92,10 @@ pub fn enumerate_models(mut commands: Commands) -> SystemResult {
 }
 
 /// system that loads active model data to the cpu
+#[allow(clippy::type_complexity)]
 pub fn load_active_model(
     mut commands: Commands,
-    query: Single<(Entity, &ModelInfo), With<ActiveModel>>,
+    query: Single<(Entity, &ModelInfo), (With<ActiveModel>, Without<ModelData>)>,
 ) {
     let (entity, info) = *query;
 
@@ -109,14 +115,11 @@ pub fn upload_active_model(
     query: Single<(Entity, &ModelInfo, &ModelData), Added<ActiveModel>>,
 ) -> SystemResult {
     // workaround because rust-analyzer isn't giving intellisense for Res<T>
-    let surface_state: &mut SurfaceState = &mut surface_state;
+    // let surface_state: &mut SurfaceState = &mut surface_state;
 
     let (entity, info, data) = *query;
 
-    log::info!(
-        "Uploading model {}'s data to the GPU, and deleting the CPU copy",
-        info.name
-    );
+    log::info!("Uploading model {}'s data to the GPU", info.name);
 
     let mut mesh_buffers = Vec::with_capacity(data.meshes.len());
     let mut mesh_addresses = Vec::with_capacity(data.meshes.len());
@@ -140,7 +143,7 @@ pub fn upload_active_model(
         };
 
         let vertex_buffer = frame.upload_buffer(
-            surface_state,
+            &mut surface_state,
             &mesh.vertices,
             &vertex_buffer_ci,
             Some(&format!(
@@ -150,7 +153,7 @@ pub fn upload_active_model(
         )?;
 
         let index_buffer = frame.upload_buffer(
-            surface_state,
+            &mut surface_state,
             &mesh.triangles,
             &index_buffer_ci,
             Some(&format!(
@@ -176,7 +179,7 @@ pub fn upload_active_model(
         };
 
         let instance_buffer = frame.upload_buffer(
-            surface_state,
+            &mut surface_state,
             &[instance.transform],
             &instance_buffer_ci,
             Some(&format!("model {}; instance #{}", info.name, index)),
@@ -196,13 +199,112 @@ pub fn upload_active_model(
     Ok(())
 }
 
-// pub fn unload_inactive_models(
-//     mut surface_state: ResMut<SurfaceState>,
-//     mut frame: NonSendMut<FrameRecord>,
-//     mut commands: Commands,
-//     query: Query<(Entity, &ModelInfo, &ModelData), Without<ActiveModel>>,
-// ) -> SystemResult {
-//     for (entity, info, )
+/// system that unloads gpu model data on inactive models
+pub fn unload_inactive_models(
+    mut surface_state: ResMut<SurfaceState>,
+    mut commands: Commands,
+    query: Query<(Entity, &ModelInfo, &UploadedModel), Without<ActiveModel>>,
+) -> SystemResult {
+    for (entity, info, model) in query {
+        log::info!(
+            "Unloading model {}'s data from the GPU because it's no longer active",
+            info.name
+        );
 
-//     Ok(())
-// }
+        for instance_buffer in &model.instance_buffers {
+            // these assertions are to ensure that after this system executes, the only remaining
+            // reference is the reference in our deletion queue (accessed via keep_alive()) and after
+            // the deletion queue cycles, the object's GPU memory is properly reclaimed and we don't
+            // leave stale data on the GPU
+            assert_eq!(Arc::strong_count(instance_buffer), 1);
+
+            surface_state.keep_alive(instance_buffer.clone());
+        }
+
+        for (vertex_buffer, index_buffer) in &model.mesh_buffers {
+            // these assertions are to ensure that after this system executes, the only remaining
+            // reference is the reference in our deletion queue (accessed via keep_alive()) and after
+            // the deletion queue cycles, the object's GPU memory is properly reclaimed and we don't
+            // leave stale data on the GPU
+            assert_eq!(Arc::strong_count(vertex_buffer), 1);
+            assert_eq!(Arc::strong_count(index_buffer), 1);
+
+            surface_state.keep_alive(vertex_buffer.clone());
+            surface_state.keep_alive(index_buffer.clone());
+        }
+
+        // should remove all remaining references to vulkan objects except for the deletion queue
+        commands.entity(entity).remove::<UploadedModel>();
+    }
+
+    Ok(())
+}
+
+pub fn switch_active_model(
+    mut commands: Commands,
+    query: Query<(Entity, &ModelInfo, Has<ActiveModel>)>,
+    input: Res<Input>,
+) {
+    // only run this logic if a switch was requested in the first place
+    if !(input.keys.just_pressed(KeyCode::BracketLeft)
+        || input.keys.just_pressed(KeyCode::BracketRight))
+    {
+        return;
+    }
+
+    log::info!("beginning switch");
+
+    let mut all_models = query.iter().collect::<Vec<_>>();
+    all_models.sort_by_key(|(_, info, _)| &info.name); // for a stable order
+
+    let print_model_state = |prefix: &str, all_models: &Vec<(Entity, &ModelInfo, bool)>| {
+        let mut msg = prefix.to_owned();
+        for (_, info, active) in all_models.iter() {
+            if *active {
+                write!(&mut msg, "[{}] ", info.name).unwrap();
+            } else {
+                write!(&mut msg, "{} ", info.name).unwrap();
+            }
+        }
+        log::info!("{}", msg);
+    };
+
+    print_model_state("before: ", &all_models);
+
+    let old_active_index = all_models
+        .iter()
+        .position(|(_, _, active)| *active)
+        .expect("at least one model should be active");
+
+    let new_active_index = if input.keys.just_pressed(KeyCode::BracketLeft) {
+        if old_active_index == 0 {
+            all_models.len() - 1 // circle around to end
+        } else {
+            old_active_index - 1
+        }
+    } else if input.keys.just_pressed(KeyCode::BracketRight) {
+        if old_active_index == all_models.len() - 1 {
+            0 // circle around to beginning
+        } else {
+            old_active_index + 1
+        }
+    } else {
+        // we checked for this earlier
+        unreachable!()
+    };
+
+    // perform the switch
+    all_models[old_active_index].2 = false;
+    all_models[new_active_index].2 = true;
+
+    print_model_state("after: ", &all_models);
+
+    commands
+        .entity(all_models[old_active_index].0)
+        .remove::<ActiveModel>();
+    commands
+        .entity(all_models[new_active_index].0)
+        .insert(ActiveModel);
+
+    log::info!("finished switch");
+}

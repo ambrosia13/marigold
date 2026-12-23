@@ -121,3 +121,11 @@ pub fn display_byte_size(bytes: usize) -> (f64, &'static str) {
     // if none of the other units work, format as GiB
     (bytes as f64 / base.pow(3) as f64, "GiB")
 }
+
+pub unsafe fn bytes_of<T>(value: &T) -> &[u8] {
+    let len = std::mem::size_of::<T>();
+    let data = value as *const T as *const u8;
+
+    // SAFETY: none
+    unsafe { std::slice::from_raw_parts(data, len) }
+}

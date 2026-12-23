@@ -117,7 +117,7 @@ impl Default for Schedules {
                     time::FpsCounter::init,
                     input::Input::init,
                     camera::Camera::init,
-                    (scene::enumerate_models, scene::load_active_model).chain(),
+                    scene::enumerate_models,
                 ),
             )
                 .chain(),
@@ -136,7 +136,16 @@ impl Default for Schedules {
 
         schedules.update_render.add_systems(
             (
-                (camera::Camera::update, scene::upload_active_model),
+                (
+                    camera::Camera::update,
+                    (
+                        scene::load_active_model,
+                        scene::switch_active_model,
+                        scene::upload_active_model,
+                        scene::unload_inactive_models,
+                    )
+                        .chain(),
+                ),
                 render::draw,
             )
                 .chain(),

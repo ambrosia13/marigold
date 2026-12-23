@@ -682,6 +682,19 @@ impl FrameRecord {
         };
 
         let layout = DeviceLayout::for_value(data).unwrap();
+        let unpadded_size = layout.size();
+
+        // comply with vulkan's non coherent atom size
+        let layout = layout
+            .align_to(
+                surface_state
+                    .gpu
+                    .physical_device
+                    .properties()
+                    .non_coherent_atom_size,
+            )
+            .unwrap()
+            .pad_to_alignment();
 
         let staging_buffer = Buffer::new(
             &surface_state.gpu.memory_allocator,
@@ -702,7 +715,7 @@ impl FrameRecord {
         };
 
         unsafe {
-            mem.mapped_slice(..)
+            mem.mapped_slice(..unpadded_size)
                 .unwrap()?
                 .as_mut()
                 .copy_from_slice(bytemuck::cast_slice(data));
